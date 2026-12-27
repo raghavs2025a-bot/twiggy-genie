@@ -1,4 +1,9 @@
-import { Pool, type QueryResult, type QueryResultRow } from "pg";
+import {
+  Pool,
+  type PoolClient,
+  type QueryResult,
+  type QueryResultRow,
+} from "pg";
 
 declare global {
   var __twiggyPgPool: Pool | undefined;
@@ -23,4 +28,25 @@ export async function query<T extends QueryResultRow = QueryResultRow>(
   params?: unknown[]
 ): Promise<QueryResult<T>> {
   return getPool().query<T>(text, params);
+}
+
+/**
+ * Runs a callback inside a Postgres transaction (BEGIN / COMMIT / ROLLBACK).
+ * Used for cart updates, order placement (row-locked single-use previews), and cancellations.
+ */
+export async function withTransaction<T>(
+  fn: (client: PoolClient) => Promise<T>
+): Promise<T> {
+  const client = await getPool().connect();
+  try {
+    await client.query("BEGIN");
+    const result = await fn(client);
+    await client.query("COMMIT");
+    return result;
+  } catch (err) {
+    await client.query("ROLLBACK");
+    throw err;
+  } finally {
+    client.release();
+  }
 }

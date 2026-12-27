@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import Link from "next/link";
+import { Suspense } from "react";
+import { HeaderNav } from "./header-nav";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -36,20 +38,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               </span>
               <span>Twiggy Genie</span>
             </Link>
-            <nav className="flex items-center gap-4 text-sm font-medium text-stone-600">
-              <Link href="/profile" className="hover:text-stone-900">
-                Profile
-              </Link>
-              <Link href="/login" className="hover:text-stone-900">
-                Log in
-              </Link>
-              <Link
-                href="/signup"
-                className="rounded-lg bg-orange-500 px-3 py-1.5 text-white hover:bg-orange-600"
-              >
-                Sign up
-              </Link>
-            </nav>
+            <Suspense
+              fallback={
+                <div className="h-8 w-24 rounded-lg bg-stone-100" aria-hidden />
+              }
+            >
+              <HeaderNav />
+            </Suspense>
           </div>
         </header>
         <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-10">
