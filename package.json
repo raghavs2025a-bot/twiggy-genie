@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test tests/guardrails.test.ts tests/mcp.test.ts tests/genie-guards.test.ts"
+    "test": "node --test tests/guardrails.test.ts tests/mcp.test.ts tests/genie-guards.test.ts",
+    "eval": "node --env-file-if-exists=.env.local scripts/eval.mjs"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.149",

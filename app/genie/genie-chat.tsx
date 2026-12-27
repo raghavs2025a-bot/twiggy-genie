@@ -109,17 +109,65 @@ function ToolCallCard({
   );
 }
 
+function renderInlineFormatting(text: string) {
+  // Parse **bold** and `code` tokens cleanly into React elements (no raw HTML).
+  const tokens = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  return tokens.map((token, idx) => {
+    if (token.startsWith("**") && token.endsWith("**") && token.length > 4) {
+      return (
+        <strong key={idx} className="font-semibold">
+          {token.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (token.startsWith("`") && token.endsWith("`") && token.length > 2) {
+      return (
+        <code
+          key={idx}
+          className="rounded bg-black/10 px-1 py-0.5 font-mono text-[0.85em]"
+        >
+          {token.slice(1, -1)}
+        </code>
+      );
+    }
+    return token;
+  });
+}
+
+function FormattedText({ text }: { text: string }) {
+  const lines = text.split("\n");
+  return (
+    <div className="space-y-1 text-sm leading-relaxed">
+      {lines.map((line, idx) => {
+        const trimmed = line.trim();
+        if (!trimmed) {
+          return <div key={idx} className="h-1.5" />;
+        }
+        const bulletMatch = trimmed.match(/^[-*]\s+(.*)$/);
+        if (bulletMatch) {
+          return (
+            <div key={idx} className="flex gap-2 pl-1">
+              <span className="mt-0.5 shrink-0">•</span>
+              <span className="min-w-0 break-words">
+                {renderInlineFormatting(bulletMatch[1])}
+              </span>
+            </div>
+          );
+        }
+        return (
+          <p key={idx} className="break-words">
+            {renderInlineFormatting(line)}
+          </p>
+        );
+      })}
+    </div>
+  );
+}
+
 function renderMessageParts(message: UIMessage) {
   return message.parts.map((part, idx) => {
     if (part.type === "text") {
-      return (
-        <div
-          key={idx}
-          className="whitespace-pre-wrap text-sm leading-relaxed"
-        >
-          {part.text}
-        </div>
-      );
+      return <FormattedText key={idx} text={part.text} />;
     }
 
     if (isToolUIPart(part)) {
@@ -272,9 +320,9 @@ export function GenieChat({
   }
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
       {/* Chat panel */}
-      <section className="flex h-[calc(100vh-11rem)] min-h-[520px] flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
+      <section className="flex h-[calc(100vh-11rem)] min-h-[520px] min-w-0 flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
         <div className="border-b border-stone-200 px-5 py-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -403,7 +451,7 @@ export function GenieChat({
       </section>
 
       {/* Live cart panel */}
-      <aside className="h-fit space-y-4 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm lg:sticky lg:top-6">
+      <aside className="h-fit min-w-0 space-y-4 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm lg:sticky lg:top-6">
         <div className="flex items-center justify-between">
           <h2 className="text-base font-semibold text-stone-900">
             Live cart
