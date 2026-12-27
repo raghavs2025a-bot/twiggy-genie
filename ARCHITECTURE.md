@@ -90,3 +90,7 @@ Tables are defined in [db/schema.sql](db/schema.sql):
 ### 9. Rate-limit-resilient evaluation (`scripts/eval.mjs`)
 - Runs intents against the real `/api/eval/token` + remote `/mcp` + Gemini agent pipeline.
 - Uses delays, exponential backoff retries on `429`, atomic JSON checkpoints (`eval-results.json`), and counts `rate_limited` outcomes separately from `passed`/`failed` so quota limits never distort accuracy metrics.
+
+## Agent step limit
+
+Genie stops after 8 steps, and the last step has tools disabled so it must answer in text. If the model still calls a tool or returns nothing, the server sends a fixed safe message and places no order.
