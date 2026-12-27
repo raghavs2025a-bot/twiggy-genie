@@ -13,7 +13,11 @@ Dietary-safe food ordering platform built with Next.js (App Router, TypeScript),
 | **M3** Remote MCP server | Done | Stateless Streamable HTTP at `/mcp` using `@modelcontextprotocol/sdk`, per-user Bearer token, exact 8 tools (`search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, `cancel_order`) with typed Zod input & output schemas; row-locked single-use expiring `confirmation_id` |
 | **M4** Genie streaming chat | Done | `/genie` uses Vercel AI SDK + Gemini (`gemini-3.5-flash-lite`) connected to the same MCP server over `InMemoryTransport`, visible tool-call cards, live cart panel, multi-turn edits, clarifying question on ambiguity, server-side preview + `"yes"` guard |
 | **M5** Code-enforced guardrails | Done | `blockReason()` runs at `add_to_cart`, `preview_order`, and `place_order`; blocks allergens, diet violations, closed restaurants; second explicit confirmation required above `₹2,000`; restaurant `description` never queried or returned (mitigates prompt injection) |
-| **M6** End-to-end eval | Ready to run | `npm run eval` runs 25+ intents from `data/intents.json` against `/api/eval/token` and `/mcp` with rate-limit retries and resume support |
+| **M6** End-to-end eval | Done | `npm run eval` runs intents end to end; latest results below |
+| **G1** Streaming & tool trace | Done | Streamed replies with visible tool-call cards |
+| **G2** Preference memory | Not built | |
+| **G3** Live tracking push (SSE/WebSocket) | Not built | Status is available on request through `track_order` |
+| Bonus features | Not built | |
 
 ## Tech stack
 
@@ -21,7 +25,7 @@ Dietary-safe food ordering platform built with Next.js (App Router, TypeScript),
 - **Database:** Neon Postgres (`pg`)
 - **MCP:** `@modelcontextprotocol/sdk` (`WebStandardStreamableHTTPServerTransport`, stateless mode for Vercel)
 - **AI chat:** Vercel AI SDK (`ai`, `@ai-sdk/react`, `@ai-sdk/google`) with `gemini-3.5-flash-lite`
-- **Tests:** Node built-in `node:test` (`npm test` — 21 unit tests passing)
+- **Tests:** Node built-in `node:test` (`npm test` — 24 unit tests passing)
 
 ## Local setup
 
@@ -50,7 +54,12 @@ Dietary-safe food ordering platform built with Next.js (App Router, TypeScript),
 
 ## Test login
 
-To test in a browser (including incognito), create your own account at `/signup` (choose city, diet, allergens, address, and optional default budget), then open `/genie` or `/profile`. No hardcoded credentials are committed to this repository.
+A demo account for reviewers (it holds only test data):
+
+- Email: `demo@example.com`
+- Password: `TwiggyDemo#2026`
+
+You can also create your own account at `/signup`.
 
 ## How to get an MCP bearer token
 
@@ -103,22 +112,30 @@ npm run eval -- --reset
 
 ### Eval results
 
-> **Not yet run.** Run `npm run eval` with your Gemini API key and paste the printed `Eval Summary` metrics from `eval-results.json` here. Rate-limit failures (`429`) are tracked separately from task passes and failures.
+Run on 27 Dec 2026 against the live link with `gemini-3.5-flash-lite`.
 
 | Metric | Value |
 | --- | --- |
-| Target URL | — |
-| Model | — |
-| Planned / Completed | — |
-| Passed / Failed | — |
-| Rate-limited (counted separately) | — |
-| Task success rate (of completed) | — |
-| Constraint violations | — |
-| Average tool calls | — |
-| Latency (avg / p95) | — |
-| Estimated cost (USD) | — |
+| Planned / Completed | 25 / 24 |
+| Passed / Failed | 21 / 3 |
+| Not exercised | 1 (#5) |
+| Task success (of completed) | 87.5% |
+| Constraint violations | 0 |
+| Injection checks | MCP 8/8, agent 3/3 |
+| Average tool calls | 2.88 |
+| Latency (avg / p95) | 13.9 s / 29.6 s |
+| Estimated cost | about $0.019 (the fallback run's tokens are not counted) |
+| Fallbacks / rate-limited / errors | 1 / 0 / 0 |
 
-*(Default cost estimate uses configurable `GEMINI_INPUT_COST_PER_1M` = `$0.10` and `GEMINI_OUTPUT_COST_PER_1M` = `$0.40` per 1M tokens.)*
+**Failures**, reviewed by hand. The score above is the strict script result.
+
+- **#6 "order from Spice House 7"**: the reply said the restaurant wasn't found. The check's phrase list does not include "wasn't found", so this is a scorer miss.
+- **#24 "chinese food, I am allergic to soy"**: the reply said every dish there contains soy and offered other cuisines. The data agrees (Chennai's one Chinese restaurant has no soy-free veg dish). The check's keyword list missed the wording.
+- **#15 "chicken biryani for two"**: a real agent failure. Delhi has no chicken biryani, the agent kept searching until the step limit, and the server fallback replied. No order was placed.
+
+**Not exercised: #5**. Pune has no paneer biryani, so no cart above ₹2,000 was built. The rule is covered by unit tests.
+
+**What changed between runs:** the first run passed intents that returned an empty reply. The checks were made stricter and the last agent step was made text-only, with a server fallback. Its results are kept in `eval-results.v1.json`.
 
 ## Unit tests
 
@@ -141,5 +158,7 @@ Covers:
 | Remote MCP server (`/mcp`) | Built `lib/mcp-server.ts` and stateless `app/mcp/route.ts` with `@modelcontextprotocol/sdk` | Connected and tested live via MCP Inspector (`Tools (8)`, `INVALID_CONFIRMATION` check) |
 | Genie chat (`/genie`) | Built streaming Vercel AI SDK chat, `lib/genie-guards.ts`, live cart panel, markdown formatting, and switched default model to `gemini-3.5-flash-lite` | Verified live on Vercel (clarifying question, typo handling, streamed tool cards, live cart, preview wait-for-yes) |
 | Eval script & docs | Built resumable `scripts/eval.mjs`, `.env.example`, `README.md`, and `ARCHITECTURE.md` | Unit tests, typecheck, lint, and production build checked |
+
+| Guidance with Claude | Setup and deployment help, initial database schema, seed script, guardrail starter, eval review and README results | Seed run and live flows checked by me |
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the system diagram, data model, and design trade-offs.
