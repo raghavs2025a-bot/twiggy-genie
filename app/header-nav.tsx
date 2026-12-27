@@ -8,6 +8,12 @@ export async function HeaderNav() {
   if (user) {
     return (
       <nav className="flex items-center gap-3 text-sm font-medium text-stone-600">
+        <Link
+          href="/genie"
+          className="rounded-lg bg-orange-500 px-3 py-1.5 text-white hover:bg-orange-600"
+        >
+          Genie
+        </Link>
         <Link href="/profile" className="hover:text-stone-900">
           Profile
         </Link>

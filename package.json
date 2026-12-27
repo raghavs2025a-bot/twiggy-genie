@@ -7,10 +7,13 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test tests/guardrails.test.ts tests/mcp.test.ts"
+    "test": "node --test tests/guardrails.test.ts tests/mcp.test.ts tests/genie-guards.test.ts"
   },
   "dependencies": {
+    "@ai-sdk/google": "^4.0.149",
+    "@ai-sdk/react": "^4.0.217",
     "@modelcontextprotocol/sdk": "^1.32.3",
+    "ai": "^7.1.21",
     "next": "16.5.3",
     "pg": "^8.23.1",
     "react": "19.3.1",
