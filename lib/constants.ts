@@ -1,4 +1,4 @@
-import type { Diet } from "@/lib/guardrails";
+import type { Diet } from "./guardrails.ts";
 
 export const SESSION_COOKIE_NAME = "twiggy_session";
 export const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30; // 30 days

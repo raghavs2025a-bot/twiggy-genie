@@ -1,5 +1,5 @@
 import type { PoolClient } from "pg";
-import type { PublicUser } from "@/lib/auth";
+import type { PublicUser } from "./auth.ts";
 import {
   calculateEtaMinutes,
   calculateOrderStatus,
@@ -12,10 +12,10 @@ import {
   type LiveCartDishRow,
   type OrderStatus,
   type PreviewSnapshot,
-} from "@/lib/commerce-utils";
-import { resolveCity } from "@/lib/constants";
-import { query, withTransaction } from "@/lib/db";
-import { blockReason, CONFIRM_ABOVE } from "@/lib/guardrails";
+} from "./commerce-utils.ts";
+import { resolveCity } from "./constants.ts";
+import { query, withTransaction } from "./db.ts";
+import { blockReason, CONFIRM_ABOVE } from "./guardrails.ts";
 
 // Explicitly list safe restaurant columns — NEVER select `description`!
 const SAFE_RESTAURANT_COLUMNS =

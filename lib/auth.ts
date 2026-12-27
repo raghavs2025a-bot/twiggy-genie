@@ -1,8 +1,8 @@
 import { cookies } from "next/headers";
-import { SESSION_COOKIE_NAME, SESSION_MAX_AGE_SECONDS } from "@/lib/constants";
-import { generateToken, hashToken } from "@/lib/crypto";
-import { query } from "@/lib/db";
-import type { Diet } from "@/lib/guardrails";
+import { SESSION_COOKIE_NAME, SESSION_MAX_AGE_SECONDS } from "./constants.ts";
+import { generateToken, hashToken } from "./crypto.ts";
+import { query } from "./db.ts";
+import type { Diet } from "./guardrails.ts";
 
 export type PublicUser = {
   id: string;
