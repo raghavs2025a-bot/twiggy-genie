@@ -21,6 +21,8 @@ import {
   buildGenieSystemPrompt,
   evaluatePlaceOrderGuard,
   formatGeminiError,
+  isFinalAgentStep,
+  MAX_AGENT_STEPS,
   type GuardableMessage,
 } from "@/lib/genie-guards";
 import { createTwiggyMcpServer } from "@/lib/mcp-server";
@@ -248,7 +250,16 @@ export async function POST(request: Request) {
       system: buildGenieSystemPrompt(user),
       messages: await convertToModelMessages(messages),
       tools,
-      stopWhen: stepCountIs(8),
+      stopWhen: stepCountIs(MAX_AGENT_STEPS),
+      prepareStep: ({ steps }) => {
+        if (isFinalAgentStep(steps.length)) {
+          return {
+            toolChoice: "none",
+            activeTools: [],
+          };
+        }
+        return undefined;
+      },
       onFinish: closeMcp,
       onError: async () => {
         await closeMcp();

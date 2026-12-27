@@ -5,6 +5,8 @@ import {
   evaluatePlaceOrderGuard,
   formatGeminiError,
   isExplicitYes,
+  isFinalAgentStep,
+  MAX_AGENT_STEPS,
   type GuardableMessage,
 } from "../lib/genie-guards.ts";
 
@@ -122,4 +124,12 @@ test("formatGeminiError produces a clear message for 429 rate limits", () => {
   const msg = formatGeminiError(new Error("429 RESOURCE_EXHAUSTED: quota exceeded"));
   assert.match(msg, /rate limit/i);
   assert.match(msg, /429/);
+});
+
+test("isFinalAgentStep disables tools on the final allowed step", () => {
+  assert.equal(MAX_AGENT_STEPS, 8);
+  assert.equal(isFinalAgentStep(0), false);
+  assert.equal(isFinalAgentStep(6), false);
+  assert.equal(isFinalAgentStep(7), true);
+  assert.equal(isFinalAgentStep(8), true);
 });
