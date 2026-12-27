@@ -3,6 +3,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import {
   convertToModelMessages,
+  createUIMessageStream,
   createUIMessageStreamResponse,
   stepCountIs,
   streamText,
@@ -22,7 +23,9 @@ import {
   evaluatePlaceOrderGuard,
   formatGeminiError,
   isFinalAgentStep,
+  isToolChoiceNoneError,
   MAX_AGENT_STEPS,
+  SAFE_FINAL_STEP_FALLBACK,
   type GuardableMessage,
 } from "@/lib/genie-guards";
 import { createTwiggyMcpServer } from "@/lib/mcp-server";
@@ -266,14 +269,94 @@ export async function POST(request: Request) {
       },
     });
 
+    const baseStream = toUIMessageStream({
+      stream: result.stream,
+      onError: (err) =>
+        isToolChoiceNoneError(err)
+          ? "__TOOL_CHOICE_NONE__"
+          : formatGeminiError(err),
+    });
+
+    const safeStream = createUIMessageStream({
+      execute: async ({ writer }) => {
+        const reader = baseStream.getReader();
+        let hasText = false;
+        let fallbackWritten = false;
+
+        const writeFallback = () => {
+          if (fallbackWritten) return;
+          fallbackWritten = true;
+          const id = "safe-final-fallback";
+          writer.write({ type: "text-start", id });
+          writer.write({
+            type: "text-delta",
+            id,
+            delta: SAFE_FINAL_STEP_FALLBACK,
+          });
+          writer.write({ type: "text-end", id });
+          hasText = true;
+        };
+
+        try {
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            if (!value) continue;
+
+            if (
+              value.type === "error" &&
+              (value.errorText === "__TOOL_CHOICE_NONE__" ||
+                isToolChoiceNoneError(value.errorText))
+            ) {
+              if (!hasText) writeFallback();
+              continue;
+            }
+
+            if (value.type === "text-delta" && value.delta.trim().length > 0) {
+              hasText = true;
+            }
+
+            writer.write(value);
+          }
+
+          if (!hasText) {
+            writeFallback();
+          }
+        } catch (streamErr) {
+          if (isToolChoiceNoneError(streamErr)) {
+            if (!hasText) writeFallback();
+          } else {
+            writer.write({
+              type: "error",
+              errorText: formatGeminiError(streamErr),
+            });
+          }
+        } finally {
+          reader.releaseLock();
+        }
+      },
+    });
+
     return createUIMessageStreamResponse({
-      stream: toUIMessageStream({
-        stream: result.stream,
-        onError: formatGeminiError,
-      }),
+      stream: safeStream,
     });
   } catch (err) {
     await closeMcp();
+    if (isToolChoiceNoneError(err)) {
+      const fallbackStream = createUIMessageStream({
+        execute: ({ writer }) => {
+          const id = "safe-final-fallback";
+          writer.write({ type: "text-start", id });
+          writer.write({
+            type: "text-delta",
+            id,
+            delta: SAFE_FINAL_STEP_FALLBACK,
+          });
+          writer.write({ type: "text-end", id });
+        },
+      });
+      return createUIMessageStreamResponse({ stream: fallbackStream });
+    }
     const friendly = formatGeminiError(err);
     const isRateLimit = /429|rate limit/i.test(friendly);
     return NextResponse.json(

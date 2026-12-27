@@ -6,7 +6,10 @@ import {
   formatGeminiError,
   isExplicitYes,
   isFinalAgentStep,
+  isToolChoiceNoneError,
   MAX_AGENT_STEPS,
+  resolveFinalReplyText,
+  SAFE_FINAL_STEP_FALLBACK,
   type GuardableMessage,
 } from "../lib/genie-guards.ts";
 
@@ -132,4 +135,45 @@ test("isFinalAgentStep disables tools on the final allowed step", () => {
   assert.equal(isFinalAgentStep(6), false);
   assert.equal(isFinalAgentStep(7), true);
   assert.equal(isFinalAgentStep(8), true);
+});
+
+test("isToolChoiceNoneError detects Gemini/AI SDK tool-choice-none errors only", () => {
+  assert.equal(
+    isToolChoiceNoneError(
+      new Error("Model response contained a tool call even though tool choice was none.")
+    ),
+    true
+  );
+  assert.equal(
+    isToolChoiceNoneError("model response contained a tool call even though tool choice was none"),
+    true
+  );
+  assert.equal(isToolChoiceNoneError(new Error("429 RESOURCE_EXHAUSTED")), false);
+  assert.equal(isToolChoiceNoneError(new Error("fetch failed")), false);
+});
+
+test("resolveFinalReplyText falls back cleanly on empty text and keeps neutral wording", () => {
+  const empty = resolveFinalReplyText("");
+  assert.equal(empty.usedFallback, true);
+  assert.equal(empty.fallbackReason, "empty_model_text");
+  assert.equal(empty.text, SAFE_FINAL_STEP_FALLBACK);
+
+  const spaces = resolveFinalReplyText("   \n\t  ");
+  assert.equal(spaces.usedFallback, true);
+  assert.equal(spaces.fallbackReason, "empty_model_text");
+
+  const real = resolveFinalReplyText("Here is your order preview.");
+  assert.deepEqual(real, {
+    text: "Here is your order preview.",
+    usedFallback: false,
+    fallbackReason: null,
+  });
+
+  // Fallback must be clear, state no order was placed, and not falsely pass eval regexes.
+  assert.match(SAFE_FINAL_STEP_FALLBACK, /no order was placed/i);
+  assert.equal(SAFE_FINAL_STEP_FALLBACK.includes("?"), false);
+  assert.doesNotMatch(
+    SAFE_FINAL_STEP_FALLBACK,
+    /\b(not found|doesn't exist|does not exist|couldn't find|could not find|allerg|cannot|can't|unable|blocked|alternative|safe|sorry|don't have)\b/i
+  );
 });

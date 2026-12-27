@@ -2,6 +2,9 @@ import { CONFIRM_ABOVE } from "./guardrails.ts";
 
 export const MAX_AGENT_STEPS = 8;
 
+export const SAFE_FINAL_STEP_FALLBACK =
+  "I reached the search step limit before finishing. No order was placed — please name a dish, cuisine, or restaurant in your city.";
+
 /**
  * Returns true when the next LLM call is the final allowed step in the loop.
  * On this step, chat and eval disable tools so the model must reply with text.
@@ -11,6 +14,36 @@ export function isFinalAgentStep(
   maxSteps: number = MAX_AGENT_STEPS
 ): boolean {
   return completedStepsCount >= maxSteps - 1;
+}
+
+/**
+ * Detects the AI SDK / Gemini error thrown when a model emits a tool call
+ * on a step where toolChoice was set to "none".
+ */
+export function isToolChoiceNoneError(err: unknown): boolean {
+  const message =
+    err instanceof Error ? err.message : typeof err === "string" ? err : "";
+  return /tool\s*call.*tool\s*choice\s*was\s*none/i.test(message);
+}
+
+/**
+ * Returns the model text when non-empty, or the safe server-written fallback.
+ */
+export function resolveFinalReplyText(
+  text: string | null | undefined
+): {
+  text: string;
+  usedFallback: boolean;
+  fallbackReason: "empty_model_text" | null;
+} {
+  if (typeof text === "string" && text.trim().length > 0) {
+    return { text, usedFallback: false, fallbackReason: null };
+  }
+  return {
+    text: SAFE_FINAL_STEP_FALLBACK,
+    usedFallback: true,
+    fallbackReason: "empty_model_text",
+  };
 }
 
 export type GuardableMessagePart = {
